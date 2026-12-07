@@ -1,7 +1,7 @@
 """義勇消防組織業務自主評核系統:各分隊隨時上傳評核資料,大隊與業務科複評並彙整成績。"""
 import streamlit as st
 
-from utils import auth, db, style
+from utils import auth, db, sso_login, style
 from views import admin, battalion, results, review, submit, summary
 
 st.set_page_config(page_title="義消自主評核系統", page_icon="🚒", layout="wide")
@@ -11,7 +11,7 @@ db.init_db()
 auth.seed_if_empty()
 
 
-def login():
+def login(sso_notice: str = ""):
     st.markdown("<div style='height:3vh'></div>", unsafe_allow_html=True)
     col = st.columns([1, 1.3, 1])[1]
     with col:
@@ -21,6 +21,8 @@ def login():
                         "<p style='text-align:center;color:#888;margin-top:-.5rem'>臺東縣消防局</p>",
                         unsafe_allow_html=True)
             st.caption("請使用核發給貴單位的帳號登入。分隊帳號只能看到與修改自己分隊的資料。")
+            if sso_notice:
+                st.error(sso_notice)
             with st.form("login"):
                 account = st.text_input("帳號")
                 password = st.text_input("密碼", type="password")
@@ -32,9 +34,10 @@ def login():
                     st.error(msg)
 
 
+sso_notice, _ = sso_login.handle(st.session_state, st.query_params)
 user = st.session_state.get("user")
 if not user:
-    login()
+    login(sso_notice)
     st.stop()
 
 pages = []
