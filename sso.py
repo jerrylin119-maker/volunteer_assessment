@@ -21,7 +21,7 @@ import secrets
 import time
 
 ISSUER = "portal"
-TOKEN_TTL = 180
+TOKEN_TTL = 900  # 15 分鐘：入口網站頁面放著一陣子再點也能進
 CLOCK_SKEW = 30
 ROLES = ("unit", "battalion", "admin")
 # JSON 鍵的順序固定。Python 與 Apps Script 都要照這個順序，不能依字母重排。
@@ -79,7 +79,7 @@ def public_claims(identity: dict, exp: int, nonce: str) -> dict:
 
 def sign_token(secret: str, identity: dict, *, now: float | None = None, nonce: str | None = None,
                ttl: int = TOKEN_TTL) -> str:
-    """簽一張通行證。now 是 Unix 秒；沒給就用現在。效期是 now 的整數秒 + ttl（預設 180）。"""
+    """簽一張通行證。now 是 Unix 秒；沒給就用現在。效期是 now 的整數秒 + ttl（預設 900，即 15 分鐘）。"""
     key = _require_secret(secret)
     issued = time.time() if now is None else float(now)
     exp = int(issued) + int(ttl)
