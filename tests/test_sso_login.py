@@ -355,13 +355,21 @@ class AppWireTests(unittest.TestCase):
         app.run()
         return app
 
-    def test_invalid_token_shows_message_and_login_form(self):
+    def test_invalid_token_shows_message_and_portal_link_only(self):
         app = self._app("not-a-token", SECRET)
         self.assertFalse(app.exception)
         messages = [item.value for item in app.error]
         self.assertIn(sso_login.EXPIRED_MSG, messages)
         self.assertNotIn("user", app.session_state)
         self.assertNotIn("sso", app.query_params)
+        self.assertEqual([item.label for item in app.text_input], [])
+        page = " ".join(item.value for item in app.markdown)
+        self.assertIn(sso_login.DEFAULT_PORTAL_URL, page)
+        self.assertIn("target='_top'", page)
+
+    def test_without_secret_password_login_stays(self):
+        app = self._app(None, "")
+        self.assertFalse(app.exception)
         labels = [item.label for item in app.text_input]
         self.assertIn("帳號", labels)
         self.assertIn("密碼", labels)
@@ -380,3 +388,20 @@ class AppWireTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PortalOnlyTests(unittest.TestCase):
+    def test_portal_only_follows_the_secret(self):
+        self.assertTrue(sso_login.portal_only("abc"))
+        self.assertFalse(sso_login.portal_only(""))
+        self.assertFalse(sso_login.portal_only("   "))
+
+    def test_portal_url_default_and_override(self):
+        self.assertEqual(sso_login.portal_url({}), sso_login.DEFAULT_PORTAL_URL)
+        self.assertEqual(sso_login.portal_url({"PORTAL_URL": " https://example.org/x "}), "https://example.org/x")
+        self.assertEqual(sso_login.portal_url({"PORTAL_URL": "javascript:alert(1)"}), sso_login.DEFAULT_PORTAL_URL)
+
+    def test_app_shows_portal_gate_instead_of_password_form(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn("sso_login.portal_only()", app)
+        self.assertIn("portal_gate(sso_notice)", app)
