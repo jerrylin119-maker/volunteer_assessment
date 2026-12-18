@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 import sso
-from utils import auth, cloud_accounts, db, sso_login
+from utils import auth, cloud_accounts, db, portal_entry, sso_login
 
 SECRET = "sso-test-secret"
 NOW = 1_700_000_000
@@ -364,7 +364,7 @@ class AppWireTests(unittest.TestCase):
         self.assertNotIn("sso", app.query_params)
         self.assertEqual([item.label for item in app.text_input], [])
         page = " ".join(item.value for item in app.markdown)
-        self.assertIn(sso_login.DEFAULT_PORTAL_URL, page)
+        self.assertIn(portal_entry.DEFAULT_PORTAL_URL, page)
         self.assertIn("target='_top'", page)
 
     def test_without_secret_password_login_stays(self):
@@ -392,16 +392,16 @@ if __name__ == "__main__":
 
 class PortalOnlyTests(unittest.TestCase):
     def test_portal_only_follows_the_secret(self):
-        self.assertTrue(sso_login.portal_only("abc"))
-        self.assertFalse(sso_login.portal_only(""))
-        self.assertFalse(sso_login.portal_only("   "))
+        self.assertTrue(portal_entry.portal_only("abc"))
+        self.assertFalse(portal_entry.portal_only(""))
+        self.assertFalse(portal_entry.portal_only("   "))
 
     def test_portal_url_default_and_override(self):
-        self.assertEqual(sso_login.portal_url({}), sso_login.DEFAULT_PORTAL_URL)
-        self.assertEqual(sso_login.portal_url({"PORTAL_URL": " https://example.org/x "}), "https://example.org/x")
-        self.assertEqual(sso_login.portal_url({"PORTAL_URL": "javascript:alert(1)"}), sso_login.DEFAULT_PORTAL_URL)
+        self.assertEqual(portal_entry.portal_url({}), portal_entry.DEFAULT_PORTAL_URL)
+        self.assertEqual(portal_entry.portal_url({"PORTAL_URL": " https://example.org/x "}), "https://example.org/x")
+        self.assertEqual(portal_entry.portal_url({"PORTAL_URL": "javascript:alert(1)"}), portal_entry.DEFAULT_PORTAL_URL)
 
     def test_app_shows_portal_gate_instead_of_password_form(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertIn("sso_login.portal_only()", app)
+        self.assertIn("portal_entry.portal_only()", app)
         self.assertIn("portal_gate(sso_notice)", app)

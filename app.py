@@ -3,7 +3,7 @@ import html
 
 import streamlit as st
 
-from utils import auth, db, sso_login, style
+from utils import auth, db, portal_entry, sso_login, style
 from views import admin, battalion, results, review, submit, summary
 
 st.set_page_config(page_title="義消自主評核系統", page_icon="🚒", layout="wide")
@@ -38,7 +38,7 @@ def login(sso_notice: str = ""):
 
 def portal_gate(sso_notice: str = ""):
     """不能直接登入：請使用者回到入口網站登入，再從那裡點進來。"""
-    url = html.escape(sso_login.portal_url(), quote=True)
+    url = html.escape(portal_entry.portal_url(), quote=True)
     st.markdown("<div style='height:3vh'></div>", unsafe_allow_html=True)
     col = st.columns([1, 1.3, 1])[1]
     with col:
@@ -60,7 +60,7 @@ def portal_gate(sso_notice: str = ""):
 sso_notice, _ = sso_login.handle(st.session_state, st.query_params)
 user = st.session_state.get("user")
 if not user:
-    if sso_login.portal_only():
+    if portal_entry.portal_only():
         portal_gate(sso_notice)
     else:
         login(sso_notice)
