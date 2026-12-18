@@ -3,26 +3,25 @@
 只讀必要欄位:總清冊的「單位」「職稱」「年紀」,與編制表的「編制員額(不含顧問)」,
 不讀姓名、身分證字號、地址等個人資料。人數與平均年齡都不含職稱為「顧問」的人員。
 """
-import json
-
 import streamlit as st
 
-from utils import rubric
+from utils import gcp_secrets, rubric
 
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
 ADVISOR = "顧問"
 ROSTER_TAB, STAFFING_TAB = "總清冊", "編制表"
 
 
+# 「115年義消總隊、各分隊基本資料及專長列表」試算表(總清冊、編制表)。secrets 沒設定時使用這個預設值。
+DEFAULT_SHEET_ID = "10OtwasV_4b5PDNgZQJM8pJ0Bhz8yh9jueDE97RFUWF0"
+
+
 def _conf() -> tuple[dict | None, str | None]:
-    try:
-        info = st.secrets.get("GOOGLE_SERVICE_ACCOUNT")
-        sheet = st.secrets.get("ROSTER_SHEET_ID") or st.secrets.get("ACCOUNT_SHEET_ID")
-    except Exception:
+    info = gcp_secrets.service_account()
+    if not info:
         return None, None
-    if not info or not sheet:
-        return None, None
-    return (json.loads(info) if isinstance(info, str) else dict(info)), str(sheet)
+    sheet = gcp_secrets.setting("ROSTER_SHEET_ID") or gcp_secrets.setting("ACCOUNT_SHEET_ID") or DEFAULT_SHEET_ID
+    return info, str(sheet)
 
 
 def enabled() -> bool:
