@@ -15,7 +15,7 @@ def evidence_panel(unit: str, item_id: str, who: str, can_edit: bool):
         st.markdown(f"- {e}")
 
     if not drive.enabled():
-        st.info("尚未設定 Google 雲端串接,請聯絡管理員。")
+        st.info(f"尚未設定 Google 雲端串接,請聯絡管理員。({drive.missing_setting()})")
         return
 
     battalion = (db.get_unit(unit) or {}).get("battalion", "")

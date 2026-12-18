@@ -30,15 +30,39 @@ ITEM_FOLDERS = {
 }
 
 
+# 縣局「115義消評核」根資料夾。secrets 沒設定 DRIVE_ROOT_FOLDER_ID 時使用這個預設值。
+DEFAULT_ROOT_FOLDER_ID = "16F_S0IIr5ssYHuI8_JBYmpxbKqkaHN0l"
+_ACCOUNT_KEYS = {"type", "project_id", "private_key_id", "private_key", "client_email", "client_id",
+                 "auth_uri", "token_uri", "auth_provider_x509_cert_url", "client_x509_cert_url",
+                 "universe_domain"}
+
+
 def _secrets() -> tuple[dict | None, str | None]:
     try:
         info = st.secrets.get("GOOGLE_SERVICE_ACCOUNT")
         root = st.secrets.get("DRIVE_ROOT_FOLDER_ID")
     except Exception:
         return None, None
-    if not info or not root:
+    if not info:
         return None, None
-    return (json.loads(info) if isinstance(info, str) else dict(info)), str(root)
+    info = json.loads(info) if isinstance(info, str) else dict(info)
+    # TOML 裡寫在 [GOOGLE_SERVICE_ACCOUNT] 區段之後的設定會被歸進該區段,這裡把它找回來
+    root = root or info.get("DRIVE_ROOT_FOLDER_ID") or DEFAULT_ROOT_FOLDER_ID
+    info = {k: v for k, v in info.items() if k in _ACCOUNT_KEYS}
+    if not info.get("client_email") or not info.get("private_key"):
+        return None, None
+    return info, str(root)
+
+
+def missing_setting() -> str:
+    """串接沒啟用時,說明缺了哪一項設定(給管理員看的提示)。"""
+    try:
+        info = st.secrets.get("GOOGLE_SERVICE_ACCOUNT")
+    except Exception:
+        return "網站沒有讀到任何 secrets 設定"
+    if not info:
+        return "secrets 缺少 [GOOGLE_SERVICE_ACCOUNT] 服務帳戶金鑰"
+    return "服務帳戶金鑰缺少 client_email 或 private_key"
 
 
 def enabled() -> bool:
