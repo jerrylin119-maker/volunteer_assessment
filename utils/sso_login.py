@@ -20,7 +20,7 @@ _UNSPECIFIED_BATTALION = "（未指定大隊）"
 
 
 class NonceStore:
-    """用過的 nonce。通行證只有約 3 分鐘，過期的記項會丟掉，避免這份集合一直長大。"""
+    """用過的 nonce。通行證只有約 15 分鐘，過期的記項會丟掉，避免這份集合一直長大。"""
 
     def __init__(self, limit: int = 256, ttl: float = sso.TOKEN_TTL + sso.CLOCK_SKEW + 60):
         self.limit = limit
