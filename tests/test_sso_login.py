@@ -363,9 +363,9 @@ class AppWireTests(unittest.TestCase):
         self.assertNotIn("user", app.session_state)
         self.assertNotIn("sso", app.query_params)
         self.assertEqual([item.label for item in app.text_input], [])
-        page = " ".join(item.value for item in app.markdown)
-        self.assertIn(portal_entry.DEFAULT_PORTAL_URL, page)
-        self.assertIn("target='_top'", page)
+        buttons = app.get("link_button")
+        self.assertEqual(len(buttons), 1)
+        self.assertEqual(buttons[0].proto.url, portal_entry.DEFAULT_PORTAL_URL)
 
     def test_without_secret_password_login_stays(self):
         app = self._app(None, "")
