@@ -1,10 +1,52 @@
 """義勇消防組織業務自主評核系統:各分隊隨時上傳評核資料,大隊與業務科複評並彙整成績。"""
 import html
+import importlib
+import os
+import sys
 
 import streamlit as st
 
+
+def _reload_updated_modules():
+    """Streamlit Cloud 更新程式後只重跑 app.py,已載入的 utils/views 模組仍是舊版。
+    這裡比對檔案修改時間,有更新的就重新載入;舊程序第一次跑到這裡時(還沒有紀錄)全部重新載入一次。"""
+    names = sorted(n for n in sys.modules if n == "sso" or n.startswith(("utils.", "views.")))
+    stale = []
+    for name in names:
+        path = getattr(sys.modules[name], "__file__", None)
+        try:
+            mtime = os.path.getmtime(path)
+        except (TypeError, OSError):
+            continue
+        if getattr(sys.modules[name], "_loaded_mtime", None) != mtime:
+            stale.append((name, mtime))
+    # 先載入 utils 再載入 views,views 裡先載入共用的 components
+    stale.sort(key=lambda x: (not x[0].startswith(("utils.", "sso")), x[0] != "views.components", x[0]))
+    for name, mtime in stale:
+        try:
+            mod = importlib.reload(sys.modules[name])
+        except Exception:
+            continue
+        mod._loaded_mtime = mtime
+
+
+def _stamp_new_modules():
+    """這次才第一次載入的模組記下修改時間,之後的重跑就不會再重新載入。"""
+    for name in list(sys.modules):
+        mod = sys.modules[name]
+        if (name == "sso" or name.startswith(("utils.", "views."))) and not hasattr(mod, "_loaded_mtime"):
+            try:
+                mod._loaded_mtime = os.path.getmtime(mod.__file__)
+            except (TypeError, OSError, AttributeError):
+                pass
+
+
+_reload_updated_modules()
+
 from utils import auth, db, portal_entry, sso_login, style
 from views import admin, battalion, results, review, submit, summary
+
+_stamp_new_modules()
 
 st.set_page_config(page_title="義消自主評核系統", page_icon="🚒", layout="wide")
 style.inject_css()
