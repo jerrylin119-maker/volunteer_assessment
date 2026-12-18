@@ -7,11 +7,10 @@
   縣局根資料夾 / 大隊 / 115年度義勇消防組織評核資料(分隊名稱) / 01_編組狀況 ...
 資料夾以名稱比對,不需要維護 ID 對照表。啟用方式見 README「串接 Google Drive」。
 """
-import json
 
 import streamlit as st
 
-from utils import db
+from utils import db, gcp_secrets
 
 SCOPES = ["https://www.googleapis.com/auth/drive"]
 FOLDER_MIME = "application/vnd.google-apps.folder"
@@ -29,71 +28,26 @@ ITEM_FOLDERS = {
     "八": (["重大工作", "配合本局"], "08_配合本局年度重大工作"),
 }
 
-
 # 縣局「115義消評核」根資料夾。secrets 沒設定 DRIVE_ROOT_FOLDER_ID 時使用這個預設值。
 DEFAULT_ROOT_FOLDER_ID = "16F_S0IIr5ssYHuI8_JBYmpxbKqkaHN0l"
-_ACCOUNT_KEYS = {"type", "project_id", "private_key_id", "private_key", "client_email", "client_id",
-                 "auth_uri", "token_uri", "auth_provider_x509_cert_url", "client_x509_cert_url",
-                 "universe_domain"}
-
-
-def _as_dict(v) -> dict:
-    if not v:
-        return {}
-    if isinstance(v, str):
-        try:
-            return json.loads(v)
-        except ValueError:
-            return {}
-    try:
-        return dict(v)
-    except (TypeError, ValueError):
-        return {}
-
-
-def _account_sources() -> list[dict]:
-    """可能放服務帳戶金鑰的位置:[GOOGLE_SERVICE_ACCOUNT] 優先,
-    其次是與入口網站相同寫法的 [case_registry.service_account]。"""
-    try:
-        registry = _as_dict(st.secrets.get("case_registry"))
-        return [_as_dict(st.secrets.get("GOOGLE_SERVICE_ACCOUNT")), _as_dict(registry.get("service_account")),
-                registry]
-    except Exception:
-        return []
-
 
 def _secrets() -> tuple[dict | None, str | None]:
-    sources = _account_sources()
-    try:
-        root = st.secrets.get("DRIVE_ROOT_FOLDER_ID")
-    except Exception:
-        root = None
-    # TOML 裡寫在區段之後的設定會被歸進該區段,這裡也一併找回來
-    for src in sources:
-        root = root or src.get("DRIVE_ROOT_FOLDER_ID")
-    root = root or DEFAULT_ROOT_FOLDER_ID
-    for src in sources[:2]:
-        info = {k: v for k, v in src.items() if k in _ACCOUNT_KEYS}
-        if info.get("client_email") and info.get("private_key"):
-            return info, str(root)
-    return None, None
-
+    info = gcp_secrets.service_account()
+    if not info:
+        return None, None
+    return info, str(gcp_secrets.setting("DRIVE_ROOT_FOLDER_ID") or DEFAULT_ROOT_FOLDER_ID)
 
 def missing_setting() -> str:
     """串接沒啟用時,說明缺了哪一項設定(給管理員看的提示)。"""
-    try:
-        st.secrets.get("GOOGLE_SERVICE_ACCOUNT")
-    except Exception:
+    sources = gcp_secrets.sections()
+    if not sources:
         return "網站沒有讀到任何 secrets 設定"
-    sources = _account_sources()
     if not any(sources[:2]):
         return "secrets 缺少 [GOOGLE_SERVICE_ACCOUNT] 或 [case_registry.service_account] 服務帳戶金鑰"
     return "服務帳戶金鑰缺少 client_email 或 private_key"
 
-
 def enabled() -> bool:
     return _secrets()[0] is not None
-
 
 @st.cache_resource
 def _service():
@@ -102,7 +56,6 @@ def _service():
     info, _ = _secrets()
     creds = Credentials.from_service_account_info(info, scopes=SCOPES)
     return build("drive", "v3", credentials=creds, cache_discovery=False)
-
 
 def _children(parent_id: str, folders_only: bool = True) -> list[dict]:
     """列出子項目。指向資料夾的捷徑視同資料夾,id 換成捷徑指向的資料夾 ID。"""
@@ -127,7 +80,6 @@ def _children(parent_id: str, folders_only: bool = True) -> list[dict]:
         if not token:
             return out
 
-
 def pick_item_folder(item_id: str, names_ids: list[tuple[str, str]]) -> str | None:
     """從分隊資料夾底下的子資料夾名稱,找出對應評核項次的資料夾 ID。"""
     keywords, _ = ITEM_FOLDERS[item_id]
@@ -136,7 +88,6 @@ def pick_item_folder(item_id: str, names_ids: list[tuple[str, str]]) -> str | No
             if kw in name:
                 return fid
     return None
-
 
 def find_unit_folder(unit: str, battalion: str) -> str | None:
     _, root = _secrets()
@@ -158,7 +109,6 @@ def find_unit_folder(unit: str, battalion: str) -> str | None:
             if len(hits) == 1:
                 return hits[0]["id"]
     return None
-
 
 @st.cache_data(ttl=600, show_spinner=False)
 def _still_under_root(folder_id: str) -> bool:
@@ -182,7 +132,6 @@ def _still_under_root(folder_id: str) -> bool:
         fid = parents[0]
     return False
 
-
 def _cached(unit: str, key: str) -> str | None:
     """讀取資料庫快取的資料夾 ID;資料夾已不在原位置時清掉該分隊的全部快取,改重新比對。"""
     with db.get_conn() as c:
@@ -194,7 +143,6 @@ def _cached(unit: str, key: str) -> str | None:
     clear_map(unit)
     return None
 
-
 def clear_map(unit: str | None = None) -> int:
     """清除資料夾對應快取(指定分隊或全部),下次開啟時重新依名稱比對。回傳清除筆數。"""
     with db.get_conn() as c:
@@ -204,7 +152,6 @@ def clear_map(unit: str | None = None) -> int:
             n = c.execute("DELETE FROM drive_map").rowcount
     _still_under_root.clear()
     return n
-
 
 def item_folder_id(unit: str, battalion: str, item_id: str, create: bool = False) -> str | None:
     """取得(必要時建立)分隊某評核項次的資料夾 ID,結果快取在資料庫。"""
@@ -224,7 +171,6 @@ def item_folder_id(unit: str, battalion: str, item_id: str, create: bool = False
         with db.get_conn() as c:
             c.execute("INSERT OR REPLACE INTO drive_map(unit,item,folder_id) VALUES (?,?,?)", (unit, item_id, fid))
     return fid
-
 
 def subfolder_id(unit: str, battalion: str, item_id: str, sub_key: str, sub_name: str,
                  keywords: list[str], create: bool = False) -> str | None:
@@ -252,10 +198,8 @@ def subfolder_id(unit: str, battalion: str, item_id: str, sub_key: str, sub_name
             c.execute("INSERT OR REPLACE INTO drive_map(unit,item,folder_id) VALUES (?,?,?)", (unit, cache_key, fid))
     return fid
 
-
 def folder_url(folder_id: str) -> str:
     return f"https://drive.google.com/drive/folders/{folder_id}"
-
 
 @st.cache_data(ttl=60, show_spinner=False)
 def list_files(folder_id: str) -> list[dict]:
