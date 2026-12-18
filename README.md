@@ -67,7 +67,7 @@ python3 -m venv .venv
 
 ## 從入口網站單一登入
 
-民力科入口網站（https://civilianforcedashboard.streamlit.app）登入後，按「義勇消防組織業務自主評核」會另開分頁，網址帶一組約 3 分鐘有效的 `?sso=` 通行證。本系統用同一個密鑰核對簽章，通過就直接進入，不必再輸入密碼。帳號密碼登入維持原樣。驗證用的 `sso.py` 是從入口網站原樣複製過來的，請不要改編碼或簽章方式。
+民力科入口網站（https://civilianforcedashboard.streamlit.app）登入後，按「義勇消防組織業務自主評核」會另開分頁，網址帶一組約 15 分鐘有效的 `?sso=` 通行證。本系統用同一個密鑰核對簽章，通過就直接進入，不必再輸入密碼。帳號密碼登入維持原樣。驗證用的 `sso.py` 是從入口網站原樣複製過來的，請不要改編碼或簽章方式。
 
 在 `.streamlit/secrets.toml`（Streamlit Cloud 則是 App 的 Secrets）加上與入口網站相同的密鑰：
 
