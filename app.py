@@ -1,5 +1,4 @@
 """義勇消防組織業務自主評核系統:各分隊隨時上傳評核資料,大隊與業務科複評並彙整成績。"""
-import html
 import importlib
 import os
 import sys
@@ -80,7 +79,6 @@ def login(sso_notice: str = ""):
 
 def portal_gate(sso_notice: str = ""):
     """不能直接登入：請使用者回到入口網站登入，再從那裡點進來。"""
-    url = html.escape(portal_entry.portal_url(), quote=True)
     st.markdown("<div style='height:3vh'></div>", unsafe_allow_html=True)
     col = st.columns([1, 1.3, 1])[1]
     with col:
@@ -92,11 +90,8 @@ def portal_gate(sso_notice: str = ""):
             if sso_notice:
                 st.error(sso_notice)
             st.info("本系統要從「民力科系統入口網站」進入。請先在入口網站登入，再按「義勇消防組織業務自主評核」。")
-            st.markdown(
-                f"<a href='{url}' target='_top' style='display:block;text-align:center;padding:.6rem;"
-                "border-radius:8px;background:#c0392b;color:#fff;font-weight:700;text-decoration:none'>"
-                "前往民力科系統入口網站</a>",
-                unsafe_allow_html=True)
+            # Streamlit Cloud 的 iframe 沒有 allow-top-navigation,target=_top 的連結點了沒反應,改用新分頁開啟
+            st.link_button("前往民力科系統入口網站", portal_entry.portal_url(), type="primary", width="stretch")
 
 
 sso_notice, _ = sso_login.handle(st.session_state, st.query_params)
