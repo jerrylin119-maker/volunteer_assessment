@@ -4,7 +4,7 @@ import io
 import pandas as pd
 import streamlit as st
 
-from utils import auth, cloud_accounts, db
+from utils import auth, cloud_accounts, db, drive
 
 
 def _accounts() -> list[dict]:
@@ -13,8 +13,21 @@ def _accounts() -> list[dict]:
             "SELECT account, role, unit, battalion FROM accounts ORDER BY role, account")]
 
 
+def _drive_map_reset():
+    """雲端資料夾搬動或改名後,清除系統記住的資料夾對應,讓各分隊的連結重新比對。"""
+    if not drive.enabled():
+        return
+    with st.expander("雲端資料夾連結跑掉了?重新對應"):
+        st.caption("系統會記住每個分隊各項目對應的雲端資料夾。資料夾被搬動、改名或重建後,"
+                   "按下面的按鈕清除記錄,下次開啟時會重新依資料夾名稱比對。"
+                   "(資料夾被移出縣局根資料夾時,系統也會自動重新比對。)")
+        if st.button("清除全部資料夾對應記錄"):
+            st.success(f"已清除 {drive.clear_map()} 筆,下次開啟各項目時會重新比對。")
+
+
 def render_admin(user: dict):
     st.title("帳號管理")
+    _drive_map_reset()
     if cloud_accounts.enabled():
         st.info("登入帳號與密碼和「義消專長資料庫」共用(讀取雲端試算表「系統帳號備份」,約 1 分鐘同步)。"
                 "新增帳號、改密碼、停用請在專長資料庫操作。這裡只顯示目前的對應狀況。")
