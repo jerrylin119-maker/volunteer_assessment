@@ -13,6 +13,8 @@ import sso
 from utils import cloud_accounts, db
 
 EXPIRED_MSG = "入口網站的登入已過期，請重新登入"
+# 本系統只能從入口網站進入。可以在 secrets 用 PORTAL_URL 改網址。
+DEFAULT_PORTAL_URL = "https://civilianforcedashboard.streamlit.app/"
 # 登入成功時只寫 session["user"]，與 app.py 的密碼登入相同。
 _UNSPECIFIED_BATTALION = "（未指定大隊）"
 
@@ -67,6 +69,25 @@ def read_secret(source=None) -> str:
     if value is None:
         return ""
     return str(value).strip()
+
+
+def portal_url(source=None) -> str:
+    """入口網站網址。secrets 的 PORTAL_URL 要是 https 開頭才採用，否則用預設網址。"""
+    if source is None:
+        try:
+            source = st.secrets
+        except Exception:
+            source = {}
+    try:
+        value = str(source["PORTAL_URL"] if "PORTAL_URL" in source else "").strip()
+    except Exception:
+        value = ""
+    return value if value.startswith("https://") else DEFAULT_PORTAL_URL
+
+
+def portal_only(secret=None) -> bool:
+    """設好 SSO 密鑰時只能從入口網站進入。沒設好時保留密碼登入，免得大家都進不來。"""
+    return bool(read_secret() if secret is None else str(secret).strip())
 
 
 def load_accounts() -> dict | None:

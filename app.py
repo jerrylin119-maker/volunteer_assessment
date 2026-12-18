@@ -1,4 +1,6 @@
 """義勇消防組織業務自主評核系統:各分隊隨時上傳評核資料,大隊與業務科複評並彙整成績。"""
+import html
+
 import streamlit as st
 
 from utils import auth, db, sso_login, style
@@ -34,10 +36,34 @@ def login(sso_notice: str = ""):
                     st.error(msg)
 
 
+def portal_gate(sso_notice: str = ""):
+    """不能直接登入：請使用者回到入口網站登入，再從那裡點進來。"""
+    url = html.escape(sso_login.portal_url(), quote=True)
+    st.markdown("<div style='height:3vh'></div>", unsafe_allow_html=True)
+    col = st.columns([1, 1.3, 1])[1]
+    with col:
+        with st.container(border=True):
+            st.markdown("<div style='text-align:center;font-size:3rem'>🚒</div>"
+                        "<h2 style='text-align:center;margin-top:.2rem'>義勇消防組織業務自主評核系統</h2>"
+                        "<p style='text-align:center;color:#888;margin-top:-.5rem'>臺東縣消防局</p>",
+                        unsafe_allow_html=True)
+            if sso_notice:
+                st.error(sso_notice)
+            st.info("本系統要從「民力科系統入口網站」進入。請先在入口網站登入，再按「義勇消防組織業務自主評核」。")
+            st.markdown(
+                f"<a href='{url}' target='_top' style='display:block;text-align:center;padding:.6rem;"
+                "border-radius:8px;background:#c0392b;color:#fff;font-weight:700;text-decoration:none'>"
+                "前往民力科系統入口網站</a>",
+                unsafe_allow_html=True)
+
+
 sso_notice, _ = sso_login.handle(st.session_state, st.query_params)
 user = st.session_state.get("user")
 if not user:
-    login(sso_notice)
+    if sso_login.portal_only():
+        portal_gate(sso_notice)
+    else:
+        login(sso_notice)
     st.stop()
 
 pages = []
