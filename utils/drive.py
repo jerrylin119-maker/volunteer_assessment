@@ -37,31 +37,57 @@ _ACCOUNT_KEYS = {"type", "project_id", "private_key_id", "private_key", "client_
                  "universe_domain"}
 
 
-def _secrets() -> tuple[dict | None, str | None]:
+def _as_dict(v) -> dict:
+    if not v:
+        return {}
+    if isinstance(v, str):
+        try:
+            return json.loads(v)
+        except ValueError:
+            return {}
     try:
-        info = st.secrets.get("GOOGLE_SERVICE_ACCOUNT")
+        return dict(v)
+    except (TypeError, ValueError):
+        return {}
+
+
+def _account_sources() -> list[dict]:
+    """可能放服務帳戶金鑰的位置:[GOOGLE_SERVICE_ACCOUNT] 優先,
+    其次是與入口網站相同寫法的 [case_registry.service_account]。"""
+    try:
+        registry = _as_dict(st.secrets.get("case_registry"))
+        return [_as_dict(st.secrets.get("GOOGLE_SERVICE_ACCOUNT")), _as_dict(registry.get("service_account")),
+                registry]
+    except Exception:
+        return []
+
+
+def _secrets() -> tuple[dict | None, str | None]:
+    sources = _account_sources()
+    try:
         root = st.secrets.get("DRIVE_ROOT_FOLDER_ID")
     except Exception:
-        return None, None
-    if not info:
-        return None, None
-    info = json.loads(info) if isinstance(info, str) else dict(info)
-    # TOML 裡寫在 [GOOGLE_SERVICE_ACCOUNT] 區段之後的設定會被歸進該區段,這裡把它找回來
-    root = root or info.get("DRIVE_ROOT_FOLDER_ID") or DEFAULT_ROOT_FOLDER_ID
-    info = {k: v for k, v in info.items() if k in _ACCOUNT_KEYS}
-    if not info.get("client_email") or not info.get("private_key"):
-        return None, None
-    return info, str(root)
+        root = None
+    # TOML 裡寫在區段之後的設定會被歸進該區段,這裡也一併找回來
+    for src in sources:
+        root = root or src.get("DRIVE_ROOT_FOLDER_ID")
+    root = root or DEFAULT_ROOT_FOLDER_ID
+    for src in sources[:2]:
+        info = {k: v for k, v in src.items() if k in _ACCOUNT_KEYS}
+        if info.get("client_email") and info.get("private_key"):
+            return info, str(root)
+    return None, None
 
 
 def missing_setting() -> str:
     """串接沒啟用時,說明缺了哪一項設定(給管理員看的提示)。"""
     try:
-        info = st.secrets.get("GOOGLE_SERVICE_ACCOUNT")
+        st.secrets.get("GOOGLE_SERVICE_ACCOUNT")
     except Exception:
         return "網站沒有讀到任何 secrets 設定"
-    if not info:
-        return "secrets 缺少 [GOOGLE_SERVICE_ACCOUNT] 服務帳戶金鑰"
+    sources = _account_sources()
+    if not any(sources[:2]):
+        return "secrets 缺少 [GOOGLE_SERVICE_ACCOUNT] 或 [case_registry.service_account] 服務帳戶金鑰"
     return "服務帳戶金鑰缺少 client_email 或 private_key"
 
 
