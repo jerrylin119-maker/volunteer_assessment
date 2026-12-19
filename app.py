@@ -48,6 +48,9 @@ from views import admin, battalion, results, review, submit, summary
 _stamp_new_modules()
 
 st.set_page_config(page_title="義消自主評核系統", page_icon="🚒", layout="wide")
+from designer_badge import render_designer_badge
+
+render_designer_badge(4)
 style.inject_css()
 
 db.init_db()
