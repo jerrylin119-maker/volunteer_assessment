@@ -49,8 +49,6 @@ _stamp_new_modules()
 
 st.set_page_config(page_title="義消自主評核系統", page_icon="🚒", layout="wide")
 from designer_badge import render_designer_badge
-
-render_designer_badge(4)
 style.inject_css()
 
 db.init_db()
@@ -100,6 +98,7 @@ def portal_gate(sso_notice: str = ""):
 sso_notice, _ = sso_login.handle(st.session_state, st.query_params)
 user = st.session_state.get("user")
 if not user:
+    render_designer_badge()  # 設計者標誌只放在首頁（登入前的入口畫面）
     if portal_entry.portal_only():
         portal_gate(sso_notice)
     else:
