@@ -14,7 +14,7 @@ _SVG = (
 )
 
 
-def render_designer_badge() -> None:
+def render_designer_badge(number=None) -> None:
     """在首頁右下角放上設計者標誌，不會擋到任何按鈕。只在首頁呼叫。"""
     st.markdown(
         '<div title="jerrylin119 設計" '
